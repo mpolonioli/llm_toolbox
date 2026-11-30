@@ -9,6 +9,7 @@ import pytest
 from custom_components.llm_toolbox.const import CONF_TOOLS, DOMAIN
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 from homeassistant.core import Context, HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import llm
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
@@ -79,6 +80,18 @@ async def house(hass: HomeAssistant, init_integration: MockConfigEntry) -> MockC
         unit_of_measurement="kWh",
     )
     _expose(hass, "notify.anna_phone", "unknown", friendly_name="Anna's Phone")
+    areas = ar.async_get(hass)
+    kitchen = areas.async_create("Kitchen", aliases={"Cucina"})
+    living = areas.async_create("Living Room")
+    areas.async_create("Garage")  # not mapped to any segment
+    registry = er.async_get(hass)
+    robot = registry.async_get_or_create("vacuum", "test", "robot", suggested_object_id="robot")
+    registry.async_update_entity_options(
+        robot.entity_id,
+        "vacuum",
+        {"area_mapping": {kitchen.id: ["seg_1"], living.id: ["seg_2", "seg_3"]}},
+    )
+    _expose(hass, robot.entity_id, "docked", friendly_name="Robot", supported_features=16384)
     # Not exposed: must never be offered as a target.
     hass.states.async_set("notify.office_display", "unknown", {"friendly_name": "Office Display"})
     hass.services.async_register(
@@ -100,6 +113,7 @@ async def test_tools_registered(hass: HomeAssistant, house: MockConfigEntry) -> 
         "llm_toolbox__calendar_create_event",
         "llm_toolbox__media_select_source",
         "llm_toolbox__weather_forecast",
+        "llm_toolbox__vacuum_clean_areas",
     }
     api = await _tools(hass)
     assert "llm_toolbox__get_statistics" in api.api_prompt
@@ -258,6 +272,41 @@ async def test_friendly_name_matches_entity_with_aliases(
         hass, "llm_toolbox__climate_set_mode", name="Michele's Calendar", hvac_mode="cool"
     )
     assert result["success"] is False
+
+
+async def test_vacuum_clean_areas(hass: HomeAssistant, house: MockConfigEntry) -> None:
+    """All the requested rooms go to the vacuum in a single clean_area call."""
+    api = await _tools(hass)
+    tool = next(t for t in api.tools if t.name == "llm_toolbox__vacuum_clean_areas")
+    assert "- Robot: Kitchen, Living Room" in tool.description
+    assert "llm_toolbox__vacuum_clean_areas" in api.api_prompt
+
+    calls = async_mock_service(hass, "vacuum", "clean_area")
+    result = await _call(
+        hass, "llm_toolbox__vacuum_clean_areas", areas=["cucina", "Living Room", "Kitchen"]
+    )
+    assert result["success"] is True
+    assert result["result"] == {"vacuums": ["Robot"], "areas": ["Kitchen", "Living Room"]}
+    assert len(calls) == 1
+    kitchen = ar.async_get(hass).async_get_area_by_name("Kitchen")
+    living = ar.async_get(hass).async_get_area_by_name("Living Room")
+    assert calls[0].data == {
+        "entity_id": ["vacuum.robot"],
+        "cleaning_area_id": [kitchen.id, living.id],
+    }
+
+    result = await _call(hass, "llm_toolbox__vacuum_clean_areas", areas=["Kitchen", "Garage"])
+    assert result["success"] is False
+    assert result["valid_areas"] == ["Kitchen", "Living Room"]
+    assert len(calls) == 1
+
+
+async def test_vacuum_without_area_mapping(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """A vacuum whose areas are not mapped to segments gets no tool."""
+    _expose(hass, "vacuum.other", "docked", friendly_name="Other", supported_features=16384)
+    assert "llm_toolbox__vacuum_clean_areas" not in _names(await _tools(hass))
 
 
 async def test_media_select_source(hass: HomeAssistant, house: MockConfigEntry) -> None:

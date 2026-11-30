@@ -20,6 +20,7 @@ from .const import (
     TOOL_NOTIFY,
     TOOL_SELECT_OPTION,
     TOOL_STATISTICS,
+    TOOL_VACUUM_CLEAN_AREAS,
     TOOL_WEATHER_FORECAST,
 )
 from .tools.calendar import calendar_tools
@@ -28,6 +29,7 @@ from .tools.media import media_tools
 from .tools.notify import notify_tools
 from .tools.select import select_tools
 from .tools.statistics import statistics_tools
+from .tools.vacuum import vacuum_tools
 from .tools.weather import weather_tools
 
 # Steers the model to our tools for questions the built-in ones cannot answer.
@@ -38,6 +40,11 @@ PROMPTS = {
     ),
     f"{DOMAIN}__weather_forecast": f"Use {DOMAIN}__weather_forecast for future weather.",
     f"{DOMAIN}__notify": f"Use {DOMAIN}__notify to send a message to a person or device.",
+    f"{DOMAIN}__vacuum_clean_areas": (
+        f"Use {DOMAIN}__vacuum_clean_areas to send a vacuum to clean rooms, with all the "
+        "rooms in one call, instead of HassVacuumCleanArea: each new clean command replaces "
+        "the previous one."
+    ),
 }
 
 
@@ -72,6 +79,8 @@ def async_get_tools(hass: HomeAssistant, llm_context: LLMContext, api_id: str) -
         tools.extend(media_tools(hass, llm_context))
     if TOOL_WEATHER_FORECAST in enabled:
         tools.extend(weather_tools(hass, llm_context))
+    if TOOL_VACUUM_CLEAN_AREAS in enabled:
+        tools.extend(vacuum_tools(hass, llm_context))
 
     if not tools:
         return None

@@ -33,7 +33,8 @@
         "notify": "Send notifications (exposed notify entities)",
         "calendar_create": "Create calendar events",
         "media_source": "Play on a specific speaker (media player source)",
-        "weather_forecast": "Weather forecast"
+        "weather_forecast": "Weather forecast",
+        "vacuum_clean_areas": "Clean several rooms in one vacuum run"
       }
     }
   }

@@ -33,7 +33,8 @@
         "notify": "Invio notifiche (entità notify esposte)",
         "calendar_create": "Creazione eventi in calendario",
         "media_source": "Riproduzione su uno speaker specifico (sorgente media)",
-        "weather_forecast": "Previsioni meteo"
+        "weather_forecast": "Previsioni meteo",
+        "vacuum_clean_areas": "Pulizia di più stanze in un solo giro del robot"
       }
     }
   }
