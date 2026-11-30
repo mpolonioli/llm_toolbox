@@ -9,6 +9,7 @@ import pytest
 from custom_components.llm_toolbox.const import CONF_TOOLS, DOMAIN
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 from homeassistant.core import Context, HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import llm
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
@@ -225,6 +226,38 @@ async def test_calendar_create_event(hass: HomeAssistant, house: MockConfigEntry
     )
     assert calls[1].data["start_date"] == "2026-09-21"
     assert calls[1].data["end_date"] == "2026-09-25"
+
+
+async def test_friendly_name_matches_entity_with_aliases(
+    hass: HomeAssistant, house: MockConfigEntry
+) -> None:
+    """An entity whose aliases leave out its own name still matches by that name.
+
+    HA's matcher only compares against the alias list when an entity has one, but
+    the tool descriptions list friendly names, so those must work too.
+    """
+    registry = er.async_get(hass)
+    entry = registry.async_get_or_create("calendar", "google", "work", suggested_object_id="work")
+    registry.async_update_entity(entry.entity_id, aliases=["Calendario di lavoro"])
+    _expose(hass, entry.entity_id, "off", friendly_name="Michele's Calendar")
+    calls = async_mock_service(hass, "calendar", "create_event")
+
+    for name in ("Michele's Calendar", "Family Calendar"):
+        result = await _call(
+            hass,
+            "llm_toolbox__calendar_create_event",
+            calendar=name,
+            summary="Dentist",
+            start="2026-09-20T10:00:00",
+        )
+        assert result["success"] is True, result
+    assert [call.data["entity_id"] for call in calls] == [entry.entity_id, "calendar.family"]
+
+    # The fallback keeps the domain constraint: a calendar is not a climate device.
+    result = await _call(
+        hass, "llm_toolbox__climate_set_mode", name="Michele's Calendar", hvac_mode="cool"
+    )
+    assert result["success"] is False
 
 
 async def test_media_select_source(hass: HomeAssistant, house: MockConfigEntry) -> None:

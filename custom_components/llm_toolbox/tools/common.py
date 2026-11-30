@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Collection, Iterable
 from operator import attrgetter
 
@@ -72,6 +73,9 @@ def match_targets(
     if result.is_match:
         return result.states, None
 
+    if name and (states := _match_by_state_name(hass, constraints, preferences, name)):
+        return states, None
+
     reason = result.no_match_reason.name.lower() if result.no_match_reason else "unknown"
     candidates = [
         state.name
@@ -83,6 +87,32 @@ def match_targets(
         "error": f"No matching entity ({reason})",
         "candidates": candidates[:40],
     }
+
+
+def _match_by_state_name(
+    hass: HomeAssistant,
+    constraints: intent.MatchTargetsConstraints,
+    preferences: intent.MatchTargetsPreferences | None,
+    name: str,
+) -> list[State]:
+    """Match ``name`` against the friendly name or entity id of the entities.
+
+    When an entity has aliases, HA's matcher compares the name only against
+    that alias list, which may leave out the entity's own name. The tool
+    descriptions list friendly names, so the model must be able to use them.
+    The other constraints (area, domains, features, exposure) still apply.
+    """
+    result = intent.async_match_targets(
+        hass, dataclasses.replace(constraints, name=None), preferences
+    )
+    if not result.is_match:
+        return []
+    wanted = name.strip().casefold()
+    return [
+        state
+        for state in result.states
+        if wanted in (state.name.strip().casefold(), state.entity_id)
+    ]
 
 
 def pick_option(value: str, options: Iterable[str]) -> str | None:
