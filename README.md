@@ -22,6 +22,7 @@ That leaves common requests out:
 | "Tell Anna I'm running late" | no notifications | `llm_toolbox__notify` |
 | "Add the dentist on Tuesday at 10" | no calendar writes | `llm_toolbox__calendar_create_event` |
 | "Play it in the kitchen" | no output/source selection | `llm_toolbox__media_select_source` |
+| "Vacuum the kitchen, dining and living room" | one room per call, and each call replaces the last | `llm_toolbox__vacuum_clean_areas` |
 
 ## Tools
 
@@ -34,6 +35,7 @@ That leaves common requests out:
 | `notify` | send a message through a `notify` entity | a `notify` entity is exposed |
 | `calendar_create_event` | create a timed or all-day event | a `calendar` is exposed |
 | `media_select_source` | move playback to a speaker/device (Spotify Connect and similar) | an exposed `media_player` has sources |
+| `vacuum_clean_areas` | clean several areas in one run (`vacuum.clean_area`); the areas each vacuum can clean are listed for the model | an exposed `vacuum` has its areas mapped to segments |
 
 Tools only see entities **exposed to Assist** (Settings → Voice assistants → Expose). That includes
 notification targets: expose the `notify` entities the assistant may message.

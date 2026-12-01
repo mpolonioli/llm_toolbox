@@ -1,7 +1,7 @@
 {
   "domain": "llm_toolbox",
   "name": "LLM Toolbox",
-  "after_dependencies": ["calendar", "media_player", "notify", "recorder", "weather"],
+  "after_dependencies": ["calendar", "media_player", "notify", "recorder", "vacuum", "weather"],
   "codeowners": ["@mpolonioli"],
   "config_flow": true,
   "dependencies": ["llm"],
